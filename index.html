@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AVBot for Alexa</title>
+<style>
+  :root { --bg:#f4f6fb; --card:#fff; --ink:#1b2333; --mute:#5d6b85; --line:#d9deea; --brand:#1a6ef5; --on:#fff; --err:#c62828; --ok:#1b7f3b; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#10141d; --card:#181e2b; --ink:#e8ecf5; --mute:#9aa7c0; --line:#2b3550; --brand:#5b9bff; --on:#08111f; --err:#ff8a80; --ok:#6fd08c; } }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; padding:16px; }
+  main { width:100%; max-width:430px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:28px 24px; }
+  h1 { font-size:1.4rem; margin:0 0 6px; }
+  p { margin:0 0 12px; } .sub, ol, .small { color:var(--mute); }
+  ol { padding-left:20px; font-size:.95rem; } li { margin-bottom:6px; }
+  label { display:block; font-size:.85rem; color:var(--mute); margin:14px 0 4px; }
+  input { width:100%; padding:12px; border:1px solid var(--line); border-radius:10px; background:transparent; color:var(--ink); font-size:1rem; }
+  .btn, button { display:block; width:100%; margin-top:14px; padding:13px; border:0; border-radius:10px; font-size:1rem; font-weight:600; cursor:pointer; background:var(--brand); color:var(--on); text-align:center; text-decoration:none; }
+  .alt { background:transparent !important; color:var(--ink) !important; border:1px solid var(--line) !important; }
+  button:disabled { opacity:.55; cursor:default; }
+  input:focus-visible, .btn:focus-visible, button:focus-visible { outline:3px solid var(--brand); outline-offset:2px; }
+  #msg { min-height:1.4em; margin-top:14px; font-size:.93rem; } .err { color:var(--err); } .ok { color:var(--ok); }
+  .small { font-size:.85rem; text-align:center; margin-top:16px; } .small a { color:var(--brand); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <!-- START VIEW: shown when the page is opened normally -->
+  <section id="start">
+    <h1>Control <span class="name">AVBot</span> with Alexa</h1>
+    <p class="sub">Turn lights, switches and fans on and off, and set fan speed, with your voice.</p>
+    <ol>
+      <li>Open the Alexa app: <strong>More, Skills &amp; Games, Your Skills, Dev</strong> (or the link below).</li>
+      <li>Tap <strong><span class="name">AVBot</span></strong> and <strong>Enable to use</strong>. Sign in with your <strong>Amazon account</strong>.</li>
+      <li>You are then asked to sign in to AVBot with the <strong>same email or Google account</strong> you use on the AVBot website.</li>
+      <li>Say <em>"Alexa, discover devices"</em>.</li>
+    </ol>
+    <a id="enable" class="btn hidden" rel="noopener">Enable <span class="name">AVBot</span> on Alexa</a>
+    <a class="btn alt" href="?mode=disconnect">Disconnect Alexa</a>
+    <p class="small">Set up your rooms and devices on the AVBot website first. Alexa finds only devices that are in a room.</p>
+  </section>
+
+  <!-- LOGIN VIEW: shown when Alexa opens the page, or for disconnect -->
+  <section id="login" class="hidden">
+    <h1 id="title">Sign in to AVBot</h1>
+    <p class="sub" id="sub">Use the same email or Google account as the AVBot website. Alexa will only control your own devices.</p>
+    <form id="form" novalidate>
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="pw">Password</label>
+      <input id="pw" type="password" autocomplete="current-password" required>
+      <button id="go" type="submit">Sign in and link Alexa</button>
+    </form>
+    <button id="google" class="alt" type="button">Continue with Google</button>
+    <p class="small"><a href="./">Back to start</a></p>
+  </section>
+
+  <div id="msg" role="status" aria-live="polite"></div>
+</main>
+
+<script type="module">
+import { FIREBASE_CONFIG, BACKEND_URL, ENABLE_SKILL_URL, SKILL_NAME } from "./config.js";
+
+const FB = "https://www.gstatic.com/firebasejs/10.12.2";
+const $ = (id) => document.getElementById(id);
+const unset = (v) => !v || /^PASTE_/.test(v);
+const say = (t, c = "") => { $("msg").textContent = t; $("msg").className = c; };
+document.querySelectorAll(".name").forEach((n) => { n.textContent = SKILL_NAME; });
+
+const q = new URLSearchParams(location.search);
+const keys = ["client_id", "redirect_uri", "state", "response_type"];
+const alexa = Object.fromEntries(keys.map((k) => [k, q.get(k)]));
+const mode = q.get("mode") === "disconnect" ? "disconnect" : keys.some((k) => alexa[k]) ? "link" : "start";
+
+if (mode === "start") {
+  if (!unset(ENABLE_SKILL_URL)) { $("enable").href = ENABLE_SKILL_URL; $("enable").classList.remove("hidden"); }
+} else {
+  $("start").classList.add("hidden"); $("login").classList.remove("hidden");
+  run();
+}
+
+async function run() {
+  if (mode === "disconnect") {
+    $("title").textContent = "Disconnect Alexa";
+    $("sub").textContent = "Sign in to remove Alexa's access to your AVBot devices.";
+    $("go").textContent = "Sign in and disconnect";
+  }
+  if (unset(FIREBASE_CONFIG.apiKey) || unset(FIREBASE_CONFIG.appId) || unset(BACKEND_URL)) {
+    return stop("Site setup incomplete: fill in config.js (FIREBASE_CONFIG and BACKEND_URL).");
+  }
+  if (mode === "link" && keys.some((k) => !alexa[k])) {
+    return stop("Open this page from the Alexa app (enable the skill there).");
+  }
+  let A;
+  try {
+    const [app, auth] = await Promise.all([import(`${FB}/firebase-app.js`), import(`${FB}/firebase-auth.js`)]);
+    A = { ...auth }; A.auth = auth.getAuth(app.initializeApp(FIREBASE_CONFIG));
+  } catch { return stop("Could not load the sign-in service. Check your connection and reload."); }
+  await A.signOut(A.auth).catch(() => {});          // always ask for credentials
+
+  const busy = (b) => { $("go").disabled = b; $("google").disabled = b; };
+  const post = async (path, body) => {
+    const r = await fetch(BACKEND_URL.replace(/\/+$/, "") + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.message || j.error || "Request failed"); e.api = j.error; throw e; }
+    return j;
+  };
+  const why = (e) => {
+    const c = (e && e.code) || "";
+    if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return "Wrong email or password.";
+    if (/popup-closed|cancelled-popup/.test(c)) return "The sign-in window was closed.";
+    if (/too-many-requests/.test(c)) return "Too many attempts. Try again later.";
+    if (/unauthorized-domain/.test(c)) return "This website address is not allowed in Firebase yet (Authorized domains).";
+    if (e && e.api === "login_again") return "Your sign-in expired. Please sign in again.";
+    if (e instanceof TypeError) return "Could not reach the AVBot service. Try again.";
+    return (e && e.message) || "Something went wrong.";
+  };
+  async function finish(user) {
+    const idToken = await user.getIdToken(true);
+    if (mode === "disconnect") {
+      const r = await post("/oauth/revoke", { idToken });
+      await A.signOut(A.auth).catch(() => {});
+      say(r.revoked ? "Alexa access removed. You can also disable the skill in the Alexa app." : "No active Alexa link was found for this account.", "ok");
+      return busy(false);
+    }
+    const r = await post("/oauth/complete", { idToken, ...alexa });
+    await A.signOut(A.auth).catch(() => {});
+    say("Linked. Returning to Alexa...", "ok");
+    location.assign(r.redirect_to);
+  }
+  $("form").addEventListener("submit", async (ev) => {
+    ev.preventDefault(); busy(true); say("Signing in...");
+    try { await finish((await A.signInWithEmailAndPassword(A.auth, $("email").value.trim(), $("pw").value)).user); }
+    catch (e) { say(why(e), "err"); busy(false); }
+  });
+  $("google").addEventListener("click", async () => {
+    busy(true); say("Opening Google...");
+    try { await finish((await A.signInWithPopup(A.auth, new A.GoogleAuthProvider())).user); }
+    catch (e) { say(why(e), "err"); busy(false); }
+  });
+}
+function stop(text) { $("form").classList.add("hidden"); $("google").classList.add("hidden"); say(text, "err"); }
+</script>
+</body>
+</html>
