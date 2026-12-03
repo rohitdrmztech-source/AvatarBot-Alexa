@@ -214,42 +214,6 @@ async function postJson(path, body) {
   if (!res.ok) throw new Error(data.message || data.error || ('HTTP ' + res.status));
   return data;
 }
-
-// 1. Send OTP
-$('send-otp-btn').addEventListener('click', async () => {
-  const email = $('email').value.trim().toLowerCase();
-  if (!email || !email.includes('@')) { say('Please enter a valid email address.', 'err'); return; }
-  
-  $('send-otp-btn').disabled = true;
-  say('Sending code...', '');
-  
-  try {
-    await postJson('/auth/request-otp', { email });
-    $('email-step').classList.add('hidden');
-    $('otp-step').classList.remove('hidden');
-    say('Code sent successfully.', 'ok');
-    
-    setTimeout(() => { $('resend-otp-btn').classList.remove('hidden'); }, 60000);
-  } catch (e) {
-    say(e.message, 'err');
-    $('send-otp-btn').disabled = false;
-  }
-});
-
-// 2. Resend OTP
-$('resend-otp-btn').addEventListener('click', async () => {
-  const email = $('email').value.trim().toLowerCase();
-  $('resend-otp-btn').classList.add('hidden');
-  say('Resending...', '');
-  try {
-    await postJson('/auth/request-otp', { email });
-    say('New code sent.', 'ok');
-    setTimeout(() => { $('resend-otp-btn').classList.remove('hidden'); }, 60000);
-  } catch (e) {
-    say(e.message, 'err');
-  }
-});
-
 // 3. Verify OTP & Link Alexa
 $('verify-otp-btn').addEventListener('click', async () => {
   const email = $('email').value.trim().toLowerCase();
@@ -261,23 +225,42 @@ $('verify-otp-btn').addEventListener('click', async () => {
   say('Verifying...', '');
   
   try {
-    const { customToken } = await postJson('/auth/verify-otp', { email, otp });
-    
-    await initFirebase();
-    const cred = await A.signInWithCustomToken(A.auth, customToken);
-    const idToken = await cred.user.getIdToken();
-    
+    // 🔴 CHANGE 1: Grab Alexa parameters from URL
     const alexaParams = {
       client_id: urlParams.get('client_id'),
       redirect_uri: urlParams.get('redirect_uri'),
       state: urlParams.get('state'),
       response_type: urlParams.get('response_type') || 'code'
     };
+
+    // 🔴 CHANGE 2: Send everything to verify-otp
+    const response = await postJson('/auth/verify-otp', { 
+      email, 
+      otp,
+      client_id: alexaParams.client_id,
+      redirect_uri: alexaParams.redirect_uri,
+      state: alexaParams.state,
+      response_type: alexaParams.response_type
+    });
     
-    const { redirect_to } = await postJson('/oauth/complete', { idToken, ...alexaParams });
-    
-    say('Success! Redirecting to Alexa...', 'ok');
-    window.location.href = redirect_to;
+    // 🔴 CHANGE 3: Check if backend already gave us the redirect URL
+    if (response.redirect_to) {
+       say('Success! Redirecting to Alexa...', 'ok');
+       window.location.href = response.redirect_to;
+       return;
+    }
+
+    // Fallback: If backend gave customToken instead, do Firebase login
+    if (response.customToken) {
+      await initFirebase();
+      const cred = await A.signInWithCustomToken(A.auth, response.customToken);
+      const idToken = await cred.user.getIdToken();
+      
+      const { redirect_to } = await postJson('/oauth/complete', { idToken, ...alexaParams });
+      
+      say('Success! Redirecting to Alexa...', 'ok');
+      window.location.href = redirect_to;
+    }
     
   } catch (e) {
     say(e.message, 'err');
