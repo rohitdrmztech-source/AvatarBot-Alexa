@@ -13,16 +13,13 @@
     --text-mute: #6b7280;
     --input-bg: #ffffff;
     --input-border: #d1d5db;
-    --brand-color: #2563eb; /* Professional Blue */
+    --brand-color: #2563eb;
     --brand-hover: #1d4ed8;
     --err: #ef4444;
     --ok: #10b981;
   }
   
-  * { 
-    box-sizing: border-box; 
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; 
-  }
+  * { box-sizing: border-box; font-family: 'Inter', -apple-system, sans-serif; }
   
   body { 
     margin: 0; 
@@ -43,36 +40,14 @@
     border: 1px solid #f3f4f6;
   }
   
-  /* Logo fix - prevents cropping */
-  .logo-container { 
-    text-align: center; 
-    margin-bottom: 24px; 
-  }
-  .logo-container img { 
-    max-width: 140px; 
-    height: auto; 
-    object-fit: contain; 
-  }
+  .logo-container { text-align: center; margin-bottom: 24px; }
+  .logo-container img { max-width: 140px; height: auto; object-fit: contain; }
   
-  h1 { 
-    font-size: 1.5rem; 
-    color: var(--text-main); 
-    margin: 0 0 24px; 
-    font-weight: 600;
-    text-align: center;
-  }
+  h1 { font-size: 1.5rem; color: var(--text-main); margin: 0 0 24px; font-weight: 600; text-align: center; }
   
-  .input-group { 
-    margin-bottom: 20px; 
-  }
+  .input-group { margin-bottom: 20px; }
   
-  label { 
-    display: block;
-    font-size: 0.9rem; 
-    color: var(--text-main); 
-    font-weight: 500; 
-    margin-bottom: 8px;
-  }
+  label { display: block; font-size: 0.9rem; color: var(--text-main); font-weight: 500; margin-bottom: 8px; }
   
   input { 
     width: 100%; 
@@ -85,11 +60,7 @@
     transition: all 0.2s ease;
   }
   
-  input:focus { 
-    outline: none; 
-    border-color: var(--brand-color); 
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
-  }
+  input:focus { outline: none; border-color: var(--brand-color); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15); }
   
   button { 
     display: block; 
@@ -105,27 +76,14 @@
     transition: background-color 0.2s;
   }
   
-  button:hover { 
-    background-color: var(--brand-hover); 
-  }
+  button:hover { background-color: var(--brand-hover); }
+  button:disabled { opacity: 0.7; cursor: not-allowed; }
   
-  button:disabled { 
-    opacity: 0.7; 
-    cursor: not-allowed; 
-  }
-  
-  #msg { 
-    min-height: 1.2em; 
-    margin-top: 16px; 
-    font-size: 0.85rem; 
-    text-align: center; 
-    font-weight: 500; 
-  } 
+  #msg { min-height: 1.2em; margin-top: 16px; font-size: 0.85rem; text-align: center; font-weight: 500; } 
   .err { color: var(--err); } 
   .ok { color: var(--ok); }
   .hidden { display: none !important; }
   
-  /* Resend button style */
   .resend-btn {
     background: transparent !important;
     color: var(--text-mute) !important;
@@ -142,36 +100,29 @@
 
 <div class="login-card">
   
-  <!-- Logo Section -->
   <div class="logo-container">
-    <!-- Ensure your image file in GitHub is named exactly logo.jpg -->
+    <!-- Ensure your file is named logo.jpg in GitHub -->
     <img src="AvatarBot_original_logo.jpg" alt="AvatarBot Logo">
   </div>
 
-  <!-- STEP 1: Enter Email -->
   <div id="email-step">
     <h1>Sign in</h1>
-    
     <div class="input-group">
       <label for="email">Email address</label>
       <input id="email" type="email" autocomplete="email" placeholder="name@example.com" required>
     </div>
-    
     <button id="send-otp-btn" type="button">Continue</button>
   </div>
 
-  <!-- STEP 2: Enter OTP -->
   <div id="otp-step" class="hidden">
     <h1>Check your email</h1>
     <p style="color:var(--text-mute); font-size:0.9rem; margin-top:-16px; margin-bottom: 24px; text-align:center;">
       We sent a 6-digit code to your inbox.
     </p>
-    
     <div class="input-group">
       <label for="otp">Verification Code</label>
       <input id="otp" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000" required>
     </div>
-    
     <button id="verify-otp-btn" type="button">Verify and Link</button>
     <button id="resend-otp-btn" type="button" class="resend-btn hidden">Resend code</button>
   </div>
@@ -180,29 +131,19 @@
 </div>
 
 <script type="module">
-// === CONFIGURATION ===
-const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyD41lDo6eWv_oDarj4zZnRRKZsu7dmImHo",
-  authDomain: "avatarbot-54bcc.firebaseapp.com",
-  projectId: "avatarbot-54bcc",
-  appId: "1:76841413786:web:1e2e2f82a143bcfd2ac323"
-};
 const BACKEND_URL = "https://dqm2b3ww3njqxv7vf564mx3yd40nngts.lambda-url.eu-west-1.on.aws";
-// =====================
 
 const $ = (id) => document.getElementById(id);
 const say = (t, c = "") => { $("msg").textContent = t; $("msg").className = c; };
-const urlParams = new URLSearchParams(window.location.search);
 
-let A = null;
-async function initFirebase() {
-  if (A) return A;
-  const FB = "https://www.gstatic.com/firebasejs/10.12.2";
-  const [app, auth] = await Promise.all([import(`${FB}/firebase-app.js`), import(`${FB}/firebase-auth.js`)]);
-  A = { ...auth }; 
-  A.auth = auth.getAuth(app.initializeApp(FIREBASE_CONFIG));
-  return A;
-}
+// 1. Grab all Alexa parameters from the URL so we can pass them to the Lambda
+const urlParams = new URLSearchParams(window.location.search);
+const alexaParams = {
+  client_id: urlParams.get('client_id'),
+  redirect_uri: urlParams.get('redirect_uri'),
+  state: urlParams.get('state'),
+  response_type: urlParams.get('response_type') || 'code'
+};
 
 async function postJson(path, body) {
   const res = await fetch(BACKEND_URL.replace(/\/+$/, "") + path, {
@@ -214,6 +155,42 @@ async function postJson(path, body) {
   if (!res.ok) throw new Error(data.message || data.error || ('HTTP ' + res.status));
   return data;
 }
+
+// 1. Send OTP
+$('send-otp-btn').addEventListener('click', async () => {
+  const email = $('email').value.trim().toLowerCase();
+  if (!email || !email.includes('@')) { say('Please enter a valid email address.', 'err'); return; }
+  
+  $('send-otp-btn').disabled = true;
+  say('Sending code...', '');
+  
+  try {
+    await postJson('/auth/request-otp', { email });
+    $('email-step').classList.add('hidden');
+    $('otp-step').classList.remove('hidden');
+    say('Code sent successfully.', 'ok');
+    
+    setTimeout(() => { $('resend-otp-btn').classList.remove('hidden'); }, 60000);
+  } catch (e) {
+    say(e.message, 'err');
+    $('send-otp-btn').disabled = false;
+  }
+});
+
+// 2. Resend OTP
+$('resend-otp-btn').addEventListener('click', async () => {
+  const email = $('email').value.trim().toLowerCase();
+  $('resend-otp-btn').classList.add('hidden');
+  say('Resending...', '');
+  try {
+    await postJson('/auth/request-otp', { email });
+    say('New code sent.', 'ok');
+    setTimeout(() => { $('resend-otp-btn').classList.remove('hidden'); }, 60000);
+  } catch (e) {
+    say(e.message, 'err');
+  }
+});
+
 // 3. Verify OTP & Link Alexa
 $('verify-otp-btn').addEventListener('click', async () => {
   const email = $('email').value.trim().toLowerCase();
@@ -225,41 +202,22 @@ $('verify-otp-btn').addEventListener('click', async () => {
   say('Verifying...', '');
   
   try {
-    // 🔴 CHANGE 1: Grab Alexa parameters from URL
-    const alexaParams = {
-      client_id: urlParams.get('client_id'),
-      redirect_uri: urlParams.get('redirect_uri'),
-      state: urlParams.get('state'),
-      response_type: urlParams.get('response_type') || 'code'
-    };
-
-    // 🔴 CHANGE 2: Send everything to verify-otp
+    // 🔴 PASS ALL PARAMETERS TO LAMBDA HERE
     const response = await postJson('/auth/verify-otp', { 
-      email, 
-      otp,
+      email: email, 
+      code: otp,                     // Lambda expects "code", not "otp"
       client_id: alexaParams.client_id,
       redirect_uri: alexaParams.redirect_uri,
       state: alexaParams.state,
       response_type: alexaParams.response_type
     });
     
-    // 🔴 CHANGE 3: Check if backend already gave us the redirect URL
+    // The Lambda returns { redirect_to: "https://pitangui.amazon.com/..." }
     if (response.redirect_to) {
-       say('Success! Redirecting to Alexa...', 'ok');
-       window.location.href = response.redirect_to;
-       return;
-    }
-
-    // Fallback: If backend gave customToken instead, do Firebase login
-    if (response.customToken) {
-      await initFirebase();
-      const cred = await A.signInWithCustomToken(A.auth, response.customToken);
-      const idToken = await cred.user.getIdToken();
-      
-      const { redirect_to } = await postJson('/oauth/complete', { idToken, ...alexaParams });
-      
       say('Success! Redirecting to Alexa...', 'ok');
-      window.location.href = redirect_to;
+      window.location.href = response.redirect_to;
+    } else {
+      throw new Error('No redirect URL received from server.');
     }
     
   } catch (e) {
